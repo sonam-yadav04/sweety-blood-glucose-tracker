@@ -11,7 +11,6 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD,
 });
 
-// Prevent unhandled 'error' events on idle clients from crashing the process.
 pool.on('error', (err) => {
   console.error('Unexpected PostgreSQL pool error:', err.message);
 });
@@ -28,10 +27,20 @@ export async function checkDbConnection() {
       timestamp: result.rows[0].now,
     };
   } catch (err) {
-    console.error('PostgreSQL connection check failed:', err.message);
+    const errorMessage =
+      err.message ||
+      (Array.isArray(err.errors) &&
+        err.errors
+          .map((e) => e.message)
+          .filter(Boolean)
+          .join('; ')) ||
+      err.code ||
+      'Unknown database connection error';
+
+    console.error('PostgreSQL connection check failed:', errorMessage);
     return {
       ok: false,
-      error: err.message,
+      error: errorMessage,
     };
   }
 }
