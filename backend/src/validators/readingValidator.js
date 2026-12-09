@@ -42,21 +42,51 @@ function getTodayDateString() {
   return `${year}-${month}-${day}`;
 }
 
+function validateDateValue(rawDate, emptyMessage) {
+  const normalizedDate = typeof rawDate === 'string' ? rawDate.trim() : '';
+
+  if (!normalizedDate) {
+    return { error: emptyMessage, date: '' };
+  }
+
+  if (!isValidCalendarDate(normalizedDate)) {
+    return {
+      error: 'Please provide a valid reading date (YYYY-MM-DD).',
+      date: normalizedDate,
+    };
+  }
+
+  if (normalizedDate > getTodayDateString()) {
+    return { error: 'Date cannot be in the future.', date: normalizedDate };
+  }
+
+  return { error: null, date: normalizedDate };
+}
+
+export function validateReadingDateQuery(dateParam) {
+  const dateCheck = validateDateValue(
+    dateParam,
+    'Please provide a valid reading date (YYYY-MM-DD).'
+  );
+
+  return {
+    isValid: !dateCheck.error,
+    error: dateCheck.error,
+    date: dateCheck.date,
+  };
+}
+
 export function validateCreateReading(body) {
   const { reading_date, time_slot, glucose_value } = body || {};
   const errors = [];
 
-  const normalizedDate =
-    typeof reading_date === 'string' ? reading_date.trim() : '';
+  const dateCheck = validateDateValue(reading_date, 'Reading date is required.');
+  const normalizedDate = dateCheck.date;
   const normalizedSlot =
     typeof time_slot === 'string' ? time_slot.trim() : '';
 
-  if (!normalizedDate) {
-    errors.push('Reading date is required.');
-  } else if (!isValidCalendarDate(normalizedDate)) {
-    errors.push('Please provide a valid reading date (YYYY-MM-DD).');
-  } else if (normalizedDate > getTodayDateString()) {
-    errors.push('Date cannot be in the future.');
+  if (dateCheck.error) {
+    errors.push(dateCheck.error);
   }
 
   if (!normalizedSlot) {

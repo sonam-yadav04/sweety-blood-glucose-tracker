@@ -2,6 +2,7 @@ import pool from '../config/db.js';
 import {
   getDuplicateSlotMessage,
   validateCreateReading,
+  validateReadingDateQuery,
 } from '../validators/readingValidator.js';
 
 const MAX_READINGS_PER_DAY = 4;
@@ -106,5 +107,62 @@ export async function addReading(req, res) {
     if (client) {
       client.release();
     }
+  }
+}
+
+export async function getReadings(req, res) {
+  const userId = req.user.id;
+  const hasDateParam = req.query.date !== undefined;
+
+  let query = `
+    SELECT
+      id,
+      TO_CHAR(reading_date, 'YYYY-MM-DD') AS reading_date,
+      time_slot,
+      glucose_value
+    FROM readings
+    WHERE user_id = $1
+  `;
+  const params = [userId];
+
+  if (hasDateParam) {
+    const dateValidation = validateReadingDateQuery(req.query.date);
+
+    if (!dateValidation.isValid) {
+      return res.status(400).json({
+        success: false,
+        message: dateValidation.error,
+      });
+    }
+
+    query += ' AND reading_date = $2';
+    params.push(dateValidation.date);
+  }
+
+  query += `
+    ORDER BY
+      readings.reading_date DESC,
+      CASE time_slot
+        WHEN 'morning' THEN 1
+        WHEN 'after_breakfast' THEN 2
+        WHEN 'after_lunch' THEN 3
+        WHEN 'after_dinner' THEN 4
+        ELSE 5
+      END ASC
+  `;
+
+  try {
+    const result = await pool.query(query, params);
+
+    return res.status(200).json({
+      success: true,
+      readings: result.rows,
+    });
+  } catch (err) {
+    console.error('Error fetching readings:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to fetch readings. Please try again later.',
+    });
   }
 }
