@@ -1,4 +1,19 @@
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const POSITIVE_INT_REGEX = /^\d+$/;
+
+export function parseReadingId(rawId) {
+  const value = typeof rawId === 'string' ? rawId.trim() : String(rawId ?? '');
+  if (!POSITIVE_INT_REGEX.test(value)) {
+    return null;
+  }
+
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+
+  return parsed;
+}
 
 export const ALLOWED_TIME_SLOTS = [
   'morning',
