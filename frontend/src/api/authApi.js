@@ -15,3 +15,7 @@ export function registerUser(userData) {
     body: JSON.stringify(userData),
   });
 }
+
+export function getCurrentUser() {
+  return apiRequest('/auth/me');
+}
