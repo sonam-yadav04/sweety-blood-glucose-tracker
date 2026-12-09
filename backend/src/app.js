@@ -36,4 +36,26 @@ app.get('/api/health/db', async (req, res) => {
   });
 });
 
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: 'Route not found.',
+  });
+});
+
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid JSON request body.',
+    });
+  }
+
+  console.error('Unhandled server error:', err);
+  return res.status(500).json({
+    success: false,
+    message: 'Internal server error.',
+  });
+});
+
 export default app;
