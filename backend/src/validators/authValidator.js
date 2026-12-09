@@ -38,3 +38,30 @@ export function validateRegister(body) {
     },
   };
 }
+
+export function validateLogin(body) {
+  const { email, password } = body || {};
+  const errors = [];
+
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const rawPassword = typeof password === 'string' ? password : '';
+
+  if (!normalizedEmail) {
+    errors.push('Email is required');
+  } else if (!EMAIL_REGEX.test(normalizedEmail)) {
+    errors.push('Please provide a valid email address');
+  }
+
+  if (!rawPassword) {
+    errors.push('Password is required');
+  }
+
+  return {
+    isValid: errors.length === 0,
+    errors,
+    data: {
+      email: normalizedEmail,
+      password: rawPassword,
+    },
+  };
+}
