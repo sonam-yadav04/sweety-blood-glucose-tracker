@@ -1,75 +1,110 @@
-# Sweety – Blood Glucose Tracker 
+# Sweety – Blood Glucose Tracker
 
-A RESTful backend API for **Sweety – Blood Glucose Tracker**, built with Node.js, Express, and PostgreSQL. Users can register, log in with JWT authentication, record up to four daily blood glucose readings across fixed meal-time slots, and view daily, month-to-date, and monthly summary reports.
+A full-stack web application for tracking daily blood glucose readings and reviewing glucose trends, built with **React (Vite)**, **Node.js**, **Express**, and **PostgreSQL**.
+
+Users can register and log in with JWT authentication, record up to four daily blood glucose readings across fixed meal-time slots, edit or delete their readings, and view **Daily**, **Month-to-date**, and **Monthly** summary reports.
 
 ---
 
 ## Technologies Used
 
+### Backend
 - **Runtime:** Node.js (ES Modules)
 - **Framework:** Express.js (`^5.3.0`)
 - **Database:** PostgreSQL (`pg` connection pool, parameterized SQL queries)
 - **Authentication:** JSON Web Tokens (`jsonwebtoken`) & password hashing (`bcrypt`)
-- **Configuration & Middleware:** `dotenv`, `cors`, `nodemon` (dev)
+- **Configuration & Dev:** `dotenv`, `cors`, `nodemon`
+
+### Frontend
+- **Library & Build Tool:** React (`^19.3.1`), Vite (`^8.4.0`)
+- **Routing:** `react-router-dom` (`^7.18.7`)
+- **Networking & Styling:** Fetch API (`apiClient.js`), custom responsive CSS
 
 ---
 
 ## Main Features
 
-- **User Authentication:** Register accounts with `bcrypt`-hashed passwords, log in to receive a JWT, and fetch the authenticated user profile (`GET /api/auth/me`).
-- **Blood Glucose Readings CRUD:** Create, retrieve (all or filtered by date), update, and delete readings owned by the authenticated user.
+- **User Authentication:** Register accounts (`bcrypt` password hashing), log in to receive a JWT, protect routes, view profile (`GET /api/auth/me`), and log out cleanly.
+- **Blood Glucose Readings CRUD:** Create, view (all or filtered by date), edit, and delete readings belonging strictly to the logged-in user.
 - **Domain Rules & Concurrency Safety:**
   - Allowed `time_slot` values: `morning`, `after_breakfast`, `after_lunch`, `after_dinner`.
-  - Allowed `glucose_value`: whole numbers between `40` and `600` mg/dL.
-  - No future dates allowed.
-  - One reading per user, date, and time slot (enforced in controller + PostgreSQL `UNIQUE` constraint).
-  - Maximum of 4 readings per user per day (enforced inside a PostgreSQL transaction using row-level locking `FOR UPDATE`).
-- **Reports:** Daily, Month-to-Date, and Previous Calendar Month reports returning `MAX`, `MIN`, `AVG` (rounded to 1 decimal place), and `COUNT` (`null` stats and `0` count when no readings exist).
+  - Allowed `glucose_value`: whole numbers between `40` and `600` mg/dl.
+  - Future dates are rejected across readings and reports.
+  - One reading per user, date, and time slot (validated in controller + PostgreSQL `UNIQUE` constraint).
+  - Maximum of 4 readings per user per day (enforced inside a PostgreSQL transaction with `SELECT ... FOR UPDATE`).
+- **Reports:**
+  - **Daily Report:** Highest, lowest, average (1 decimal place), total count, and slot-ordered readings for a selected date.
+  - **Month-to-date Report:** Summary from the 1st of the selected month through the selected date.
+  - **Monthly Report:** Summary for the entire previous calendar month relative to the selected date.
 
 ---
 
-## Backend Folder Structure
+## Project Structure
 
 ```text
-backend/
-  database/
-    schema.sql                  # PostgreSQL tables, constraints, and indexes
-  src/
-    config/
-      db.js                     # PostgreSQL Pool configuration & connection check
-    controllers/
-      authController.js         # Register, login, current user handlers
-      readingController.js      # Readings CRUD handlers
-      reportController.js       # Daily, month-to-date, and monthly reports
-    middleware/
-      authMiddleware.js         # JWT Bearer verification (sets req.user.id)
-    routes/
-      authRoutes.js             # /api/auth routes
-      readingRoutes.js          # /api/readings routes
-      reportRoutes.js           # /api/reports routes
-    validators/
-      authValidator.js          # Register & login input validation
-      readingValidator.js       # Reading body, date query, and :id validation
-    app.js                      # Express app, middleware, routes, error handlers
-    server.js                   # Entry point loading .env and starting server
-  .env.example                  # Environment variable template
-  .gitignore
-  package.json
+kenpath-assignment/
+  backend/
+    database/
+      schema.sql                  # PostgreSQL tables, constraints, and indexes
+    src/
+      config/
+        db.js                     # PostgreSQL Pool configuration & connection check
+      controllers/
+        authController.js         # Register, login, current user handlers
+        readingController.js      # Readings CRUD handlers
+        reportController.js       # Daily, month-to-date, and monthly reports
+      middleware/
+        authMiddleware.js         # JWT Bearer verification (sets req.user.id)
+      routes/
+        authRoutes.js             # /api/auth routes
+        readingRoutes.js          # /api/readings routes
+        reportRoutes.js           # /api/reports routes
+      validators/
+        authValidator.js          # Register & login input validation
+        readingValidator.js       # Reading body, date query, and :id validation
+      app.js                      # Express app, middleware, routes, JSON error handlers
+      server.js                   # Entry point loading .env and starting server
+    .env.example                  # Backend environment variable template
+    package.json
+  frontend/
+    src/
+      api/
+        apiClient.js              # Reusable Fetch wrapper + Bearer token header
+        authApi.js                # loginUser, registerUser, getCurrentUser
+        readingsApi.js            # Readings CRUD API calls
+        reportsApi.js             # Daily, month-to-date, and monthly report calls
+      components/
+        Navbar.jsx                # App header, navigation links, logout button
+        ProtectedRoute.jsx        # Redirects unauthenticated users to /login
+      pages/
+        Dashboard.jsx             # Welcome page loading GET /api/auth/me
+        Login.jsx                 # Login form + JWT storage
+        Readings.jsx              # Add, view, filter, edit, delete readings
+        Register.jsx              # Registration form
+        Reports.jsx               # Daily, Month-to-date, and Monthly reports UI
+      utils/
+        readingHelpers.js         # Shared time-slot labels and date helpers
+      App.jsx                     # Route configuration
+      index.css                   # Responsive healthcare-inspired styles
+      main.jsx                    # BrowserRouter root entry
+    index.html
+    package.json
+  README.md
 ```
 
 ---
 
 ## Prerequisites
 
-- **Node.js** 
+- **Node.js** (v18 or higher recommended)
 - **npm**
 - **PostgreSQL** (running locally with `psql` CLI or pgAdmin)
 
 ---
 
-## Installation & Setup
+## Backend Setup
 
-### 1. Install Dependencies
+### 1. Install Backend Dependencies
 
 ```bash
 cd backend
@@ -90,7 +125,7 @@ Apply the schema from `backend/database/schema.sql`:
 psql -U postgres -d sweety_db -f database/schema.sql
 ```
 
-### 3. Environment Variables
+### 3. Backend Environment Variables
 
 Copy `backend/.env.example` to `backend/.env`:
 
@@ -116,32 +151,53 @@ JWT_EXPIRES_IN=1d
 
 ### 4. Start the Backend Server
 
-- **Development mode** (auto-reloads with `nodemon`):
-  ```bash
-  npm run dev
-  ```
-- **Production / standard mode**:
-  ```bash
-  npm start
-  ```
+```bash
+npm run dev
+```
+
+*(Or `npm start` for standard mode without `nodemon`.)*
 
 Verify the server and database connection:
-- `GET http://localhost:5000/api/health` → checks Express is running
-- `GET http://localhost:5000/api/health/db` → checks PostgreSQL connectivity
+- `GET http://localhost:5000/api/health` → Express server status
+- `GET http://localhost:5000/api/health/db` → PostgreSQL pool connectivity
+
+---
+
+## Frontend Setup
+
+### 1. Install Frontend Dependencies
+
+Open a second terminal and navigate to `frontend/`:
+
+```bash
+cd frontend
+npm install
+```
+
+### 2. Backend URL Configuration
+
+By default, [frontend/src/api/apiClient.js](frontend/src/api/apiClient.js) targets `http://localhost:5000/api`. If your backend runs on a different port or host, create `frontend/.env`:
+
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+### 3. Start the Frontend Development Server
+
+```bash
+npm run dev
+```
+
+Open the URL printed in the terminal (typically `http://localhost:5173`).
 
 ---
 
 ## Authentication (JWT Bearer Token)
 
-Protected endpoints require a JWT obtained from `POST /api/auth/login`.
-
-1. Register a user via `POST /api/auth/register`.
-2. Log in via `POST /api/auth/login` and copy the `token` from the JSON response.
-3. Send the token on every protected request in the `Authorization` header:
-   ```text
-   Authorization: Bearer <your_jwt_token>
-   ```
-   In **Postman** or **Thunder Client**, open the **Auth** tab, choose **Bearer Token**, and paste the token.
+1. Register a user at `/register` (or `POST /api/auth/register`).
+2. Log in at `/login` (or `POST /api/auth/login`); the frontend stores the returned JWT in `localStorage` under `'token'`.
+3. `apiClient.js` automatically reads `localStorage.getItem('token')` and sends `Authorization: Bearer <token>` on every protected request.
+4. For manual API testing in **Postman** or **Thunder Client**, select **Bearer Token** under the **Auth** tab and paste the JWT from `POST /api/auth/login`.
 
 ---
 
@@ -190,7 +246,7 @@ Protected endpoints require a JWT obtained from `POST /api/auth/login`.
 {
   "name": "Sonam",
   "email": "sonam@example.com",
-  "password": "pass****"
+  "password": "password123"
 }
 ```
 
@@ -199,7 +255,7 @@ Protected endpoints require a JWT obtained from `POST /api/auth/login`.
 ```json
 {
   "email": "sonam@example.com",
-  "password": "pass******"
+  "password": "password123"
 }
 ```
 
@@ -212,18 +268,6 @@ Protected endpoints require a JWT obtained from `POST /api/auth/login`.
   "reading_date": "2026-12-09",
   "time_slot": "morning",
   "glucose_value": 110
-}
-```
-
-### Update Reading (`PUT /api/readings/1`)
-
-**Header:** `Authorization: Bearer <token>`
-
-```json
-{
-  "reading_date": "2026-12-09",
-  "time_slot": "after_breakfast",
-  "glucose_value": 145
 }
 ```
 

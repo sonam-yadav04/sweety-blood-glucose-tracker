@@ -10,7 +10,10 @@ function Navbar() {
 
   return (
     <header className="navbar">
-      <div className="navbar-brand">Sweety – Blood Glucose Tracker</div>
+      <div className="navbar-brand">
+        <span className="brand-dot" aria-hidden="true" />
+        Sweety – Blood Glucose Tracker
+      </div>
 
       <nav className="navbar-links" aria-label="Main navigation">
         <NavLink
