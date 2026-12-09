@@ -9,5 +9,4 @@ app.use(express.json());
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Sweety backend is running' });
 });
-
 export default app;
