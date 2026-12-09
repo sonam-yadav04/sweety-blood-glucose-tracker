@@ -1,0 +1,110 @@
+import pool from '../config/db.js';
+import {
+  getDuplicateSlotMessage,
+  validateCreateReading,
+} from '../validators/readingValidator.js';
+
+const MAX_READINGS_PER_DAY = 4;
+
+export async function addReading(req, res) {
+  const validation = validateCreateReading(req.body);
+
+  if (!validation.isValid) {
+    return res.status(400).json({
+      success: false,
+      message: validation.errors[0],
+      errors: validation.errors,
+    });
+  }
+
+  const userId = req.user.id;
+  const { readingDate, timeSlot, glucoseValue } = validation.data;
+
+  let client;
+
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+
+    // Lock the user's row to serialize concurrent reading inserts for the same user
+    // and prevent race conditions on the 4-readings-per-day limit.
+    const userResult = await client.query(
+      'SELECT id FROM users WHERE id = $1 FOR UPDATE',
+      [userId]
+    );
+
+    if (userResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
+    const existingSlot = await client.query(
+      `SELECT id
+       FROM readings
+       WHERE user_id = $1 AND reading_date = $2 AND time_slot = $3`,
+      [userId, readingDate, timeSlot]
+    );
+
+    if (existingSlot.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        success: false,
+        message: getDuplicateSlotMessage(timeSlot),
+      });
+    }
+
+    const dailyCountResult = await client.query(
+      `SELECT COUNT(*)::int AS total
+       FROM readings
+       WHERE user_id = $1 AND reading_date = $2`,
+      [userId, readingDate]
+    );
+
+    if (dailyCountResult.rows[0].total >= MAX_READINGS_PER_DAY) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: 'You can add only 4 readings per day.',
+      });
+    }
+
+    const insertResult = await client.query(
+      `INSERT INTO readings (user_id, reading_date, time_slot, glucose_value)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, TO_CHAR(reading_date, 'YYYY-MM-DD') AS reading_date, time_slot, glucose_value`,
+      [userId, readingDate, timeSlot, glucoseValue]
+    );
+
+    await client.query('COMMIT');
+
+    return res.status(201).json({
+      success: true,
+      message: 'Reading added successfully',
+      reading: insertResult.rows[0],
+    });
+  } catch (err) {
+    if (client) {
+      await client.query('ROLLBACK').catch(() => { });
+    }
+
+    if (err.code === '23505') {
+      return res.status(409).json({
+        success: false,
+        message: getDuplicateSlotMessage(timeSlot),
+      });
+    }
+
+    console.error('Error adding reading:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to add reading. Please try again later.',
+    });
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
+}
