@@ -33,7 +33,7 @@ export async function apiRequest(endpoint, options = {}) {
   try {
     data = await response.json();
   } catch {
-    data = null;
+    // Non-JSON response body; keep data as null
   }
 
   if (!response.ok) {

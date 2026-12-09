@@ -7,16 +7,19 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const successMessage = location.state?.successMessage || '';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState(
+    location.state?.successMessage || ''
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
+    setSuccessMessage('');
 
     const trimmedEmail = email.trim();
 
