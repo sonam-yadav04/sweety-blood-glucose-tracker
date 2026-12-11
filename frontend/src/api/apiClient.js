@@ -1,5 +1,18 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const rawApiUrl = (import.meta.env.VITE_API_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
+
+if (!rawApiUrl) {
+  console.warn(
+    'VITE_API_URL is not defined. Set VITE_API_URL in frontend/.env (or pass it at build time).'
+  );
+}
+
+const API_BASE_URL = rawApiUrl
+  ? rawApiUrl.endsWith('/api')
+    ? rawApiUrl
+    : `${rawApiUrl}/api`
+  : '/api';
 
 export async function apiRequest(endpoint, options = {}) {
   const { auth = true, headers = {}, ...fetchOptions } = options;
