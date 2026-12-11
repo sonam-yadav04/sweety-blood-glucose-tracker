@@ -3,6 +3,7 @@ import {
   getDuplicateSlotMessage,
   parseReadingId,
   validateCreateReading,
+  validatePaginationQuery,
   validateReadingDateQuery,
 } from '../validators/readingValidator.js';
 
@@ -115,16 +116,19 @@ export async function getReadings(req, res) {
   const userId = req.user.id;
   const hasDateParam = req.query.date !== undefined;
 
-  let query = `
-    SELECT
-      id,
-      TO_CHAR(reading_date, 'YYYY-MM-DD') AS reading_date,
-      time_slot,
-      glucose_value
-    FROM readings
-    WHERE user_id = $1
-  `;
-  const params = [userId];
+  const pagination = validatePaginationQuery(req.query);
+  if (!pagination.isValid) {
+    return res.status(400).json({
+      success: false,
+      message: pagination.error,
+    });
+  }
+
+  const { page, limit } = pagination;
+  const offset = (page - 1) * limit;
+
+  let whereClause = 'WHERE user_id = $1';
+  const filterParams = [userId];
 
   if (hasDateParam) {
     const dateValidation = validateReadingDateQuery(req.query.date);
@@ -136,11 +140,27 @@ export async function getReadings(req, res) {
       });
     }
 
-    query += ' AND reading_date = $2';
-    params.push(dateValidation.date);
+    whereClause += ' AND reading_date = $2';
+    filterParams.push(dateValidation.date);
   }
 
-  query += `
+  const countQuery = `
+    SELECT COUNT(*)::int AS total
+    FROM readings
+    ${whereClause}
+  `;
+
+  const limitParamIndex = filterParams.length + 1;
+  const offsetParamIndex = filterParams.length + 2;
+
+  const dataQuery = `
+    SELECT
+      id,
+      TO_CHAR(reading_date, 'YYYY-MM-DD') AS reading_date,
+      time_slot,
+      glucose_value
+    FROM readings
+    ${whereClause}
     ORDER BY
       readings.reading_date DESC,
       CASE time_slot
@@ -150,14 +170,25 @@ export async function getReadings(req, res) {
         WHEN 'after_dinner' THEN 4
         ELSE 5
       END ASC
+    LIMIT $${limitParamIndex} OFFSET $${offsetParamIndex}
   `;
 
   try {
-    const result = await pool.query(query, params);
+    const [countResult, dataResult] = await Promise.all([
+      pool.query(countQuery, filterParams),
+      pool.query(dataQuery, [...filterParams, limit, offset]),
+    ]);
+
+    const total = Number(countResult.rows[0]?.total ?? 0);
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
 
     return res.status(200).json({
       success: true,
-      readings: result.rows,
+      data: dataResult.rows,
+      page,
+      limit,
+      total,
+      totalPages,
     });
   } catch (err) {
     console.error('Error fetching readings:', err);

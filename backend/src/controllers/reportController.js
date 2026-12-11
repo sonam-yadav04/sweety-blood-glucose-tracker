@@ -1,5 +1,8 @@
 import pool from '../config/db.js';
-import { validateReadingDateQuery } from '../validators/readingValidator.js';
+import {
+  validateMonthQuery,
+  validateReadingDateQuery,
+} from '../validators/readingValidator.js';
 
 const SUMMARY_QUERY = `
   SELECT
@@ -179,6 +182,73 @@ export async function getMonthlyReport(req, res) {
     return res.status(500).json({
       success: false,
       message: 'Unable to generate monthly report. Please try again later.',
+    });
+  }
+}
+
+function getMonthRange(monthString) {
+  const [year, month] = monthString.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const paddedMonth = String(month).padStart(2, '0');
+  const paddedLastDay = String(lastDay).padStart(2, '0');
+
+  return {
+    startDate: `${year}-${paddedMonth}-01`,
+    endDate: `${year}-${paddedMonth}-${paddedLastDay}`,
+  };
+}
+
+export async function getMonthlyReadingsReport(req, res) {
+  const monthValidation = validateMonthQuery(req.query.month);
+
+  if (!monthValidation.isValid) {
+    return res.status(400).json({
+      success: false,
+      message: monthValidation.error,
+    });
+  }
+
+  const userId = req.user.id;
+  const { startDate, endDate } = getMonthRange(monthValidation.month);
+
+  const query = `
+    SELECT
+      id,
+      TO_CHAR(reading_date, 'YYYY-MM-DD') AS reading_date,
+      time_slot,
+      glucose_value
+    FROM readings
+    WHERE user_id = $1
+      AND reading_date BETWEEN $2 AND $3
+    ORDER BY
+      readings.reading_date ASC,
+      CASE time_slot
+        WHEN 'morning' THEN 1
+        WHEN 'after_breakfast' THEN 2
+        WHEN 'after_lunch' THEN 3
+        WHEN 'after_dinner' THEN 4
+        ELSE 5
+      END ASC
+  `;
+
+  try {
+    const result = await pool.query(query, [userId, startDate, endDate]);
+
+    return res.status(200).json({
+      success: true,
+      month: monthValidation.month,
+      period: {
+        start_date: startDate,
+        end_date: endDate,
+      },
+      readings: result.rows,
+    });
+  } catch (err) {
+    console.error('Error fetching monthly readings report:', err);
+    return res.status(500).json({
+      success: false,
+      message:
+        'Unable to fetch monthly readings report. Please try again later.',
     });
   }
 }

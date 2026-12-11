@@ -1,5 +1,10 @@
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH_REGEX = /^\d{4}-\d{2}$/;
 const POSITIVE_INT_REGEX = /^\d+$/;
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
 
 export function parseReadingId(rawId) {
   const value = typeof rawId === 'string' ? rawId.trim() : String(rawId ?? '');
@@ -13,6 +18,103 @@ export function parseReadingId(rawId) {
   }
 
   return parsed;
+}
+
+export function validatePaginationQuery(query = {}) {
+  let page = DEFAULT_PAGE;
+  let limit = DEFAULT_LIMIT;
+
+  if (query.page !== undefined) {
+    const rawPage =
+      typeof query.page === 'string' ? query.page.trim() : String(query.page);
+    if (!POSITIVE_INT_REGEX.test(rawPage)) {
+      return {
+        isValid: false,
+        error: 'Page must be a positive whole number.',
+      };
+    }
+
+    const parsedPage = Number(rawPage);
+    if (!Number.isSafeInteger(parsedPage) || parsedPage < 1) {
+      return {
+        isValid: false,
+        error: 'Page must be a positive whole number.',
+      };
+    }
+    page = parsedPage;
+  }
+
+  if (query.limit !== undefined) {
+    const rawLimit =
+      typeof query.limit === 'string'
+        ? query.limit.trim()
+        : String(query.limit);
+    if (!POSITIVE_INT_REGEX.test(rawLimit)) {
+      return {
+        isValid: false,
+        error: `Limit must be a whole number between 1 and ${MAX_LIMIT}.`,
+      };
+    }
+
+    const parsedLimit = Number(rawLimit);
+    if (
+      !Number.isSafeInteger(parsedLimit) ||
+      parsedLimit < 1 ||
+      parsedLimit > MAX_LIMIT
+    ) {
+      return {
+        isValid: false,
+        error: `Limit must be a whole number between 1 and ${MAX_LIMIT}.`,
+      };
+    }
+    limit = parsedLimit;
+  }
+
+  return {
+    isValid: true,
+    error: null,
+    page,
+    limit,
+  };
+}
+
+export function validateMonthQuery(monthParam) {
+  const normalizedMonth =
+    typeof monthParam === 'string' ? monthParam.trim() : '';
+
+  if (!normalizedMonth || !MONTH_REGEX.test(normalizedMonth)) {
+    return {
+      isValid: false,
+      error: 'Please provide a valid month (YYYY-MM).',
+      month: normalizedMonth,
+    };
+  }
+
+  const [, monthStr] = normalizedMonth.split('-');
+  const monthNumber = Number(monthStr);
+
+  if (monthNumber < 1 || monthNumber > 12) {
+    return {
+      isValid: false,
+      error: 'Please provide a valid month (YYYY-MM).',
+      month: normalizedMonth,
+    };
+  }
+
+  const currentMonth = getTodayDateString().slice(0, 7);
+  if (normalizedMonth > currentMonth) {
+    return {
+      isValid: false,
+      error: 'Month cannot be in the future.',
+      month: normalizedMonth,
+    };
+  }
+
+  return {
+    isValid: true,
+    error: null,
+    month: normalizedMonth,
+  };
 }
 
 export const ALLOWED_TIME_SLOTS = [
