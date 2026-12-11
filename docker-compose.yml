@@ -1,19 +1,19 @@
-
 services:
   postgres:
     image: postgres:17-alpine
     container_name: sweety-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:-${DB_USER:-sweety_user}}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DB_PASSWORD}}
+      POSTGRES_DB: ${POSTGRES_DB:-${DB_NAME:-sweety_db}}
     ports:
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./backend/database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sweety_user -d sweety_db"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-sweety_user} -d $${POSTGRES_DB:-sweety_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -31,7 +31,7 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
-      retries: 5  
+      retries: 5
 
   backend:
     build:
@@ -50,23 +50,26 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       REDIS_URL: redis://redis:6379
     ports:
-     - "5000:5000"
+      - "5000:5000"
     depends_on:
-       postgres:
-          condition: service_healthy
-       redis:
-          condition: service_healthy
-
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   frontend:
-      build:
-        context: ./frontend
-        dockerfile: Dockerfile
-      container_name: sweety-frontend
-      ports:
-        - "5137:80"
-      depends_on:
-        - backend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:5000
+    container_name: sweety-frontend
+    restart: unless-stopped
+    ports:
+      - "5137:80"
+    depends_on:
+      - backend
+
 volumes:
-    postgres_data:
-    redis_data:      
+  postgres_data:
+  redis_data:
