@@ -1,3 +1,7 @@
+<img width="1391" height="856" alt="Screenshot 2026-12-11 142204" src="https://github.com/user-attachments/assets/d90b617d-1f22-4e22-bfa8-dd7f7039b191" />
+<img width="1462" height="833" alt="Screenshot 2026-12-11 142154" src="https://github.com/user-attachments/assets/6909b762-394e-4404-8461-5c47392dcfa9" />
+<img width="1356" height="842" alt="Screenshot 2026-12-11 142138" src="https://github.com/user-attachments/assets/7a2fe065-b5c1-4c7c-8a1a-f24f924af55b" />
+<img width="1347" height="842" alt="Screenshot 2026-12-11 142128" src="https://github.com/user-attachments/assets/87a8e0c9-531b-4bba-927f-ead5899929c8" />
 # Sweety – Blood Glucose Tracker
 
 A full-stack web application for tracking daily blood glucose readings, enforcing daily meal-slot constraints, and reviewing daily and monthly glucose trends. Built with **React (Vite)**, **Node.js**, **Express**, **PostgreSQL**, **Redis**, and **Docker Compose**.
