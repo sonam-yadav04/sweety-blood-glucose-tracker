@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import { loginUser } from '../api/authApi.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -57,6 +58,13 @@ function Login() {
 
   return (
     <main className="auth-wrapper">
+      <div className="auth-topbar">
+        <span className="navbar-brand">
+          <span className="brand-dot" aria-hidden="true" />
+          Sweety – Blood Glucose Tracker
+        </span>
+        <ThemeToggle />
+      </div>
       <section className="auth-card">
         <h1>Welcome Back</h1>
         <p className="auth-subtitle">Sign in to your Sweety account</p>

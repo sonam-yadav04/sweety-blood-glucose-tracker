@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
+import ThemeToggle from './ThemeToggle.jsx';
 
 function Navbar() {
   const navigate = useNavigate();
@@ -42,9 +43,12 @@ function Navbar() {
         </NavLink>
       </nav>
 
-      <button type="button" className="btn-logout" onClick={handleLogout}>
-        Logout
-      </button>
+      <div className="navbar-actions">
+        <ThemeToggle />
+        <button type="button" className="btn-logout" onClick={handleLogout}>
+          Logout
+        </button>
+      </div>
     </header>
   );
 }
