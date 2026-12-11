@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { buildReportCacheKey, withReportCache } from '../utils/cache.js';
 import {
   validateMonthQuery,
   validateReadingDateQuery,
@@ -91,17 +92,22 @@ export async function getDailyReport(req, res) {
   `;
 
   try {
-    const [summaryResult, readingsResult] = await Promise.all([
-      pool.query(SUMMARY_QUERY, [userId, selectedDate, selectedDate]),
-      pool.query(readingsQuery, [userId, selectedDate]),
-    ]);
+    const cacheKey = buildReportCacheKey(userId, 'daily', selectedDate);
+    const { payload } = await withReportCache(cacheKey, async () => {
+      const [summaryResult, readingsResult] = await Promise.all([
+        pool.query(SUMMARY_QUERY, [userId, selectedDate, selectedDate]),
+        pool.query(readingsQuery, [userId, selectedDate]),
+      ]);
 
-    return res.status(200).json({
-      success: true,
-      date: selectedDate,
-      summary: formatSummary(summaryResult.rows[0]),
-      readings: readingsResult.rows,
+      return {
+        success: true,
+        date: selectedDate,
+        summary: formatSummary(summaryResult.rows[0]),
+        readings: readingsResult.rows,
+      };
     });
+
+    return res.status(200).json(payload);
   } catch (err) {
     console.error('Error generating daily report:', err);
     return res.status(500).json({
@@ -125,20 +131,29 @@ export async function getMonthToDateReport(req, res) {
   const { startDate, endDate } = getMonthToDateRange(dateValidation.date);
 
   try {
-    const summaryResult = await pool.query(SUMMARY_QUERY, [
+    const cacheKey = buildReportCacheKey(
       userId,
-      startDate,
-      endDate,
-    ]);
+      'month-to-date',
+      dateValidation.date
+    );
+    const { payload } = await withReportCache(cacheKey, async () => {
+      const summaryResult = await pool.query(SUMMARY_QUERY, [
+        userId,
+        startDate,
+        endDate,
+      ]);
 
-    return res.status(200).json({
-      success: true,
-      period: {
-        start_date: startDate,
-        end_date: endDate,
-      },
-      summary: formatSummary(summaryResult.rows[0]),
+      return {
+        success: true,
+        period: {
+          start_date: startDate,
+          end_date: endDate,
+        },
+        summary: formatSummary(summaryResult.rows[0]),
+      };
     });
+
+    return res.status(200).json(payload);
   } catch (err) {
     console.error('Error generating month-to-date report:', err);
     return res.status(500).json({
@@ -163,20 +178,29 @@ export async function getMonthlyReport(req, res) {
   const { startDate, endDate } = getPreviousMonthRange(dateValidation.date);
 
   try {
-    const summaryResult = await pool.query(SUMMARY_QUERY, [
+    const cacheKey = buildReportCacheKey(
       userId,
-      startDate,
-      endDate,
-    ]);
+      'monthly',
+      dateValidation.date
+    );
+    const { payload } = await withReportCache(cacheKey, async () => {
+      const summaryResult = await pool.query(SUMMARY_QUERY, [
+        userId,
+        startDate,
+        endDate,
+      ]);
 
-    return res.status(200).json({
-      success: true,
-      period: {
-        start_date: startDate,
-        end_date: endDate,
-      },
-      summary: formatSummary(summaryResult.rows[0]),
+      return {
+        success: true,
+        period: {
+          start_date: startDate,
+          end_date: endDate,
+        },
+        summary: formatSummary(summaryResult.rows[0]),
+      };
     });
+
+    return res.status(200).json(payload);
   } catch (err) {
     console.error('Error generating monthly report:', err);
     return res.status(500).json({
@@ -232,17 +256,26 @@ export async function getMonthlyReadingsReport(req, res) {
   `;
 
   try {
-    const result = await pool.query(query, [userId, startDate, endDate]);
+    const cacheKey = buildReportCacheKey(
+      userId,
+      'monthly-readings',
+      monthValidation.month
+    );
+    const { payload } = await withReportCache(cacheKey, async () => {
+      const result = await pool.query(query, [userId, startDate, endDate]);
 
-    return res.status(200).json({
-      success: true,
-      month: monthValidation.month,
-      period: {
-        start_date: startDate,
-        end_date: endDate,
-      },
-      readings: result.rows,
+      return {
+        success: true,
+        month: monthValidation.month,
+        period: {
+          start_date: startDate,
+          end_date: endDate,
+        },
+        readings: result.rows,
+      };
     });
+
+    return res.status(200).json(payload);
   } catch (err) {
     console.error('Error fetching monthly readings report:', err);
     return res.status(500).json({

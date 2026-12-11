@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { invalidateUserReportCache } from '../utils/cache.js';
 import {
   getDuplicateSlotMessage,
   parseReadingId,
@@ -82,6 +83,7 @@ export async function addReading(req, res) {
     );
 
     await client.query('COMMIT');
+    await invalidateUserReportCache(userId);
 
     return res.status(201).json({
       success: true,
@@ -303,6 +305,7 @@ export async function updateReading(req, res) {
     );
 
     await client.query('COMMIT');
+    await invalidateUserReportCache(userId);
 
     return res.status(200).json({
       success: true,
@@ -359,6 +362,8 @@ export async function deleteReading(req, res) {
         message: 'Reading not found.',
       });
     }
+
+    await invalidateUserReportCache(userId);
 
     return res.status(200).json({
       success: true,
