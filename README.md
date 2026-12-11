@@ -76,6 +76,7 @@ kenpath-assignment/
   backend/
     database/
       schema.sql                    # PostgreSQL tables, constraints, and indexes
+      seed.js                       # Idempotent demo user & sample readings seed script
     src/
       config/
         db.js                       # PostgreSQL Pool & connection check
@@ -227,6 +228,26 @@ VITE_API_URL=http://localhost:5000
   ```powershell
   psql -U postgres -d sweety_db -f backend/database/schema.sql
   ```
+
+### Database Seeding (Optional Demo Account)
+
+An idempotent seed script ([backend/database/seed.js](file:///d:/My-space/kenpath-assignment/backend/database/seed.js)) creates a demo user with 18 realistic sample glucose readings across relative recent dates and the previous calendar month (covering `morning`, `after_breakfast`, `after_lunch`, and `after_dinner` slots).
+
+- **Run inside Docker:**
+  ```powershell
+  docker compose exec backend npm run seed
+  ```
+- **Run locally (from `backend/`):**
+  ```powershell
+  cd backend
+  npm run seed
+  ```
+
+**Demo login credentials (intended for local reviewer testing only):**
+- **Email:** `demo@sweety.com`
+- **Password:** `Demo@123`
+
+Re-running `npm run seed` reuses the existing `demo@sweety.com` user without overwriting their password or creating duplicate readings.
 
 ---
 

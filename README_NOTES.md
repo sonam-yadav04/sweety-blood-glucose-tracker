@@ -88,12 +88,15 @@ Verified against the live Docker Compose stack (`docker compose up -d`):
 - Unauthenticated `GET /api/readings` and `GET /api/reports/daily` returned `401`.
 - Registration (`201`, duplicate `409`), login (`401` invalid, `200` valid), `/api/auth/me` (`200`), reading CRUD (`201`, duplicate slot `409`, `200` paginated list, `200` update, `200` delete, `404` after delete), and cross-user isolation (`404` on another user's reading ID) all passed.
 - Daily, month-to-date, monthly, and monthly-readings report endpoints all returned `200`.
+- **Database Seed Script (`backend/database/seed.js` / `npm run seed`):**
+  - Ran `npm run seed` twice against Docker PostgreSQL (`docker compose exec backend npm run seed`): first run created `demo@sweety.com` with a `bcrypt` hash and 18 sample readings across all 4 slots; second run reused the existing account and inserted `0` duplicates.
+  - Verified login via `POST /api/auth/login` (`200`) and confirmed `GET /api/reports/daily`, `GET /api/reports/month-to-date`, `GET /api/reports/monthly`, and `GET /api/reports/monthly-readings` all return the seeded readings.
 
 ---
 
 ## 9. Assumptions, Limitations & Known Notes
 
-- **No seeded demo user:** `schema.sql` intentionally starts with empty `users` and `readings` tables. Reviewers should register a fresh account via `/register` (or `POST /api/auth/register`).
+- **Demo Account Seeding:** `schema.sql` creates empty tables, while `backend/database/seed.js` (`npm run seed`) populates a demo account (`demo@sweety.com` / `Demo@123`) with relative-date sample readings for local reviewer testing. Reviewers can either run the seed script or register a fresh account via `/register`.
 - **Dev-only preview route:** `/dashboard-preview` (`DashboardPreview.jsx` + `mocks/dashboardPreviewData.js`) is guarded by `import.meta.env.DEV` so it is excluded in production/Docker builds (`npm run build`).
 - **No automated test suite or refresh tokens:** Per project scope, unit/E2E test frameworks (Jest/Vitest/Playwright) and refresh tokens were not added.
 - **Bundle size notice:** Vite outputs an informational chunk-size warning (~697 kB JS) because Recharts is bundled in the main chunk; functionality is unaffected.
@@ -111,12 +114,16 @@ Verified against the live Docker Compose stack (`docker compose up -d`):
    ```powershell
    Get-Content backend\database\schema.sql | docker compose exec -T postgres psql -U sweety_user -d sweety_db
    ```
-4. Open `http://localhost:5137` (redirects to `/login`).
-5. Click **Register** to create a new account (e.g., Name, Email, Password ≥ 8 chars), then log in on `/login`.
-6. Verify `/dashboard` greets you by name and renders the current month's chart.
-7. Open **Readings** (`/readings`) to add, filter by date, paginate, edit, and delete readings.
-8. Open **Reports** (`/reports`) to test Daily, Month-to-date, and Monthly tabs plus the monthly chart.
-9. Click **Logout** and confirm `/dashboard` redirects back to `/login`.
+4. *(Optional)* Seed the demo account and sample readings:
+   ```powershell
+   docker compose exec backend npm run seed
+   ```
+5. Open `http://localhost:5137` (redirects to `/login`).
+6. Log in using the seeded demo account (`demo@sweety.com` / `Demo@123`) or click **Register** to create a new account.
+7. Verify `/dashboard` greets you by name and renders the current month's chart.
+8. Open **Readings** (`/readings`) to add, filter by date, paginate, edit, and delete readings.
+9. Open **Reports** (`/reports`) to test Daily, Month-to-date, and Monthly tabs plus the monthly chart.
+10. Click **Logout** and confirm `/dashboard` redirects back to `/login`.
 
 ---
 
@@ -126,6 +133,7 @@ Verified against the live Docker Compose stack (`docker compose up -d`):
 - [x] `frontend/nginx.conf` handles React Router SPA routes (`/login`, `/register`, `/dashboard`, `/readings`, `/reports`)
 - [x] `VITE_API_URL=http://localhost:5000` baked into frontend Docker build (never `backend:5000`)
 - [x] PostgreSQL schema and constraints applied (`users`, `readings`)
+- [x] Idempotent database seed script (`backend/database/seed.js`) verified twice without duplicates
 - [x] Redis caching + per-user invalidation + fallback verified
 - [x] `.env` excluded from Git via `.gitignore` and `.dockerignore`
 - [x] `README.md` and `README_NOTES.md` complete and accurate

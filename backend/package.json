@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "type": "module"
+    "seed": "node database/seed.js"
   },
   "keywords": [],
   "author": "",
