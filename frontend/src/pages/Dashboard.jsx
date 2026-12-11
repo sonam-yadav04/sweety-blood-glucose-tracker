@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
+import MonthlyGlucoseChart from '../components/MonthlyGlucoseChart.jsx';
 import { getCurrentUser } from '../api/authApi.js';
+import { getTodayDateString } from '../utils/readingHelpers.js';
 
 function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
+  const [chartMonth, setChartMonth] = useState(
+    getTodayDateString().slice(0, 7)
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -92,6 +97,11 @@ function Dashboard() {
                 </Link>
               </div>
             </section>
+
+            <MonthlyGlucoseChart
+              month={chartMonth}
+              onMonthChange={setChartMonth}
+            />
           </>
         )}
       </main>

@@ -11,3 +11,9 @@ export function getMonthToDateReport(date) {
 export function getMonthlyReport(date) {
   return apiRequest(`/reports/monthly?date=${encodeURIComponent(date)}`);
 }
+
+export function getMonthlyReadingsReport(month) {
+  return apiRequest(
+    `/reports/monthly-readings?month=${encodeURIComponent(month)}`
+  );
+}

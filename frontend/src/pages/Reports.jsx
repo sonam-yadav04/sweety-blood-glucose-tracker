@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
+import MonthlyGlucoseChart from '../components/MonthlyGlucoseChart.jsx';
 import {
   getDailyReport,
   getMonthlyReport,
@@ -28,6 +29,7 @@ function Reports() {
 
   const [activeTab, setActiveTab] = useState('daily');
   const [selectedDate, setSelectedDate] = useState(today);
+  const [chartMonth, setChartMonth] = useState(today.slice(0, 7));
   const [reportData, setReportData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -53,6 +55,11 @@ function Reports() {
         if (isMounted) {
           setReportData(data);
           setError('');
+          if (activeTab === 'monthly' && data?.period?.start_date) {
+            setChartMonth(data.period.start_date.slice(0, 7));
+          } else {
+            setChartMonth(selectedDate.slice(0, 7));
+          }
         }
       } catch (err) {
         if (err.status === 401) {
@@ -281,6 +288,11 @@ function Reports() {
             </div>
           )}
         </section>
+
+        <MonthlyGlucoseChart
+          month={chartMonth}
+          onMonthChange={setChartMonth}
+        />
       </main>
     </div>
   );
