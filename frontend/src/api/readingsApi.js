@@ -1,10 +1,15 @@
 import { apiRequest } from './apiClient.js';
 
-export function getReadings(date = '') {
-  const endpoint = date
-    ? `/readings?date=${encodeURIComponent(date)}`
-    : '/readings';
-  return apiRequest(endpoint);
+export function getReadings({ date = '', page = 1, limit = 20 } = {}) {
+  const params = new URLSearchParams();
+  params.set('page', String(page));
+  params.set('limit', String(limit));
+
+  if (date) {
+    params.set('date', date);
+  }
+
+  return apiRequest(`/readings?${params.toString()}`);
 }
 
 export function createReading(readingData) {

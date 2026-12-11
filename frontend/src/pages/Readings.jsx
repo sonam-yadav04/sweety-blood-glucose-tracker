@@ -7,12 +7,13 @@ import {
   getReadings,
   updateReading,
 } from '../api/readingsApi.js';
-
 import {
   TIME_SLOT_LABELS,
   TIME_SLOT_OPTIONS,
   getTodayDateString,
 } from '../utils/readingHelpers.js';
+
+const PAGE_LIMIT = 20;
 
 function Readings() {
   const navigate = useNavigate();
@@ -24,9 +25,12 @@ function Readings() {
   const [glucoseValue, setGlucoseValue] = useState('');
   const [editingId, setEditingId] = useState(null);
 
-  // List and filter state
+  // List, filter, and pagination state
   const [readings, setReadings] = useState([]);
   const [filterDate, setFilterDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -49,9 +53,11 @@ function Readings() {
   );
 
   const loadReadings = useCallback(
-    async (selectedDate = '') => {
+    async (selectedDate = '', targetPage = 1) => {
       if (selectedDate && selectedDate > getTodayDateString()) {
         setReadings([]);
+        setTotal(0);
+        setTotalPages(0);
         setListError('Date cannot be in the future.');
         setIsLoading(false);
         return;
@@ -61,8 +67,14 @@ function Readings() {
       setListError('');
 
       try {
-        const data = await getReadings(selectedDate);
-        setReadings(data.readings || []);
+        const res = await getReadings({
+          date: selectedDate,
+          page: targetPage,
+          limit: PAGE_LIMIT,
+        });
+        setReadings(res.data || []);
+        setTotal(res.total ?? 0);
+        setTotalPages(res.totalPages ?? 0);
       } catch (err) {
         if (handleAuthError(err)) return;
         setListError(err.message);
@@ -80,11 +92,17 @@ function Readings() {
 
     let isMounted = true;
 
-    async function fetchInitialReadings() {
+    async function fetchPaginatedReadings() {
       try {
-        const data = await getReadings(filterDate);
+        const res = await getReadings({
+          date: filterDate,
+          page,
+          limit: PAGE_LIMIT,
+        });
         if (isMounted) {
-          setReadings(data.readings || []);
+          setReadings(res.data || []);
+          setTotal(res.total ?? 0);
+          setTotalPages(res.totalPages ?? 0);
           setListError('');
         }
       } catch (err) {
@@ -103,24 +121,36 @@ function Readings() {
       }
     }
 
-    fetchInitialReadings();
+    fetchPaginatedReadings();
 
     return () => {
       isMounted = false;
     };
-  }, [filterDate, navigate]);
+  }, [filterDate, page, navigate]);
 
   function handleFilterChange(nextDate) {
     setFilterDate(nextDate);
+    setPage(1);
     setListError('');
 
     if (nextDate && nextDate > getTodayDateString()) {
       setReadings([]);
+      setTotal(0);
+      setTotalPages(0);
       setListError('Date cannot be in the future.');
       setIsLoading(false);
       return;
     }
 
+    setIsLoading(true);
+  }
+
+  function handlePageChange(nextPage) {
+    if (nextPage < 1 || (totalPages > 0 && nextPage > totalPages)) {
+      return;
+    }
+    setPage(nextPage);
+    setListError('');
     setIsLoading(true);
   }
 
@@ -182,15 +212,21 @@ function Readings() {
 
     try {
       if (editingId !== null) {
-        const data = await updateReading(editingId, payload);
-        setSuccessMessage(data.message || 'Reading updated successfully.');
+        const res = await updateReading(editingId, payload);
+        setSuccessMessage(res.message || 'Reading updated successfully.');
+        resetForm();
+        await loadReadings(filterDate, page);
       } else {
-        const data = await createReading(payload);
-        setSuccessMessage(data.message || 'Reading added successfully.');
+        const res = await createReading(payload);
+        setSuccessMessage(res.message || 'Reading added successfully.');
+        resetForm();
+        if (page !== 1) {
+          setIsLoading(true);
+          setPage(1);
+        } else {
+          await loadReadings(filterDate, 1);
+        }
       }
-
-      resetForm();
-      await loadReadings(filterDate);
     } catch (err) {
       if (handleAuthError(err)) return;
       setFormError(err.message);
@@ -229,12 +265,18 @@ function Readings() {
     setDeletingId(reading.id);
 
     try {
-      const data = await deleteReading(reading.id);
+      const res = await deleteReading(reading.id);
       if (editingId === reading.id) {
         resetForm();
       }
-      setSuccessMessage(data.message || 'Reading deleted successfully.');
-      await loadReadings(filterDate);
+      setSuccessMessage(res.message || 'Reading deleted successfully.');
+
+      if (readings.length === 1 && page > 1) {
+        setIsLoading(true);
+        setPage((prev) => prev - 1);
+      } else {
+        await loadReadings(filterDate, page);
+      }
     } catch (err) {
       if (handleAuthError(err)) return;
       setListError(err.message);
@@ -242,6 +284,9 @@ function Readings() {
       setDeletingId(null);
     }
   }
+
+  const isFirstPage = page <= 1;
+  const isLastPage = totalPages === 0 || page >= totalPages;
 
   return (
     <div className="dashboard-layout">
@@ -392,62 +437,114 @@ function Readings() {
           {isLoading ? (
             <p className="muted-text">Loading readings...</p>
           ) : readings.length === 0 ? (
-            <p className="empty-state">
-              {filterDate
-                ? `No readings found for ${filterDate}.`
-                : 'No readings available yet. Add your first reading above.'}
-            </p>
+            <>
+              <p className="empty-state">
+                {filterDate
+                  ? `No readings found for ${filterDate}.`
+                  : 'No readings available yet. Add your first reading above.'}
+              </p>
+              <div className="pagination-bar">
+                <span className="pagination-info">
+                  Page {totalPages === 0 ? 0 : page} of {totalPages} ({total}{' '}
+                  total)
+                </span>
+                <div className="pagination-controls">
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    disabled
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    disabled
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </>
           ) : (
-            <div className="table-wrapper">
-              <table className="readings-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Time Slot</th>
-                    <th>Glucose (mg/dl)</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {readings.map((reading) => (
-                    <tr key={reading.id}>
-                      <td>{reading.reading_date}</td>
-                      <td>
-                        <span className="slot-badge">
-                          {TIME_SLOT_LABELS[reading.time_slot] ||
-                            reading.time_slot}
-                        </span>
-                      </td>
-                      <td className="glucose-cell">
-                        {reading.glucose_value} mg/dl
-                      </td>
-                      <td>
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn-secondary btn-sm"
-                            onClick={() => handleEditClick(reading)}
-                            disabled={deletingId === reading.id}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-danger-outline btn-sm"
-                            onClick={() => handleDelete(reading)}
-                            disabled={deletingId === reading.id}
-                          >
-                            {deletingId === reading.id
-                              ? 'Deleting...'
-                              : 'Delete'}
-                          </button>
-                        </div>
-                      </td>
+            <>
+              <div className="table-wrapper">
+                <table className="readings-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Time Slot</th>
+                      <th>Glucose (mg/dl)</th>
+                      <th>Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {readings.map((reading) => (
+                      <tr key={reading.id}>
+                        <td>{reading.reading_date}</td>
+                        <td>
+                          <span className="slot-badge">
+                            {TIME_SLOT_LABELS[reading.time_slot] ||
+                              reading.time_slot}
+                          </span>
+                        </td>
+                        <td className="glucose-cell">
+                          {reading.glucose_value} mg/dl
+                        </td>
+                        <td>
+                          <div className="table-actions">
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              onClick={() => handleEditClick(reading)}
+                              disabled={deletingId === reading.id}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-danger-outline btn-sm"
+                              onClick={() => handleDelete(reading)}
+                              disabled={deletingId === reading.id}
+                            >
+                              {deletingId === reading.id
+                                ? 'Deleting...'
+                                : 'Delete'}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="pagination-bar">
+                <span className="pagination-info">
+                  Page {page} of {totalPages} ({total} total reading
+                  {total === 1 ? '' : 's'})
+                </span>
+
+                <div className="pagination-controls">
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => handlePageChange(page - 1)}
+                    disabled={isLoading || isFirstPage}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => handlePageChange(page + 1)}
+                    disabled={isLoading || isLastPage}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </>
           )}
         </section>
       </main>
